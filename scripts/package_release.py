@@ -7,11 +7,13 @@ Automates:
 1. Building native launcher executable (VoicerStudio.exe) with embedded icons & version.
 2. Collecting all runtime code, assets, locales, and configurations into a clean distribution.
 3. Generating a ready-to-upload ZIP package (e.g. dist/VoicerStudio-v1.1.0-win64.zip).
-4. Providing exact GitHub Release publishing instructions.
+4. Generating a Windows Setup installer (e.g. dist/VoicerStudio-Setup-v1.1.0-win64.exe) when build_installer.py is present.
+5. Providing exact GitHub Release publishing instructions.
 """
 
 import sys
 import os
+import argparse
 import shutil
 import zipfile
 import subprocess
@@ -25,11 +27,12 @@ try:
     from config import APP_NAME, APP_VERSION
 except ImportError:
     APP_NAME = "Voicer Studio"
-    APP_VERSION = "1.1.3"
+    APP_VERSION = "1.1.6"
 
 DIST_DIR = ROOT_DIR / "dist"
 STAGE_DIR = DIST_DIR / f"VoicerStudio-v{APP_VERSION}-win64"
 ZIP_OUTPUT = DIST_DIR / f"VoicerStudio-v{APP_VERSION}-win64.zip"
+INSTALLER_OUTPUT = DIST_DIR / f"VoicerStudio-Setup-v{APP_VERSION}-win64.exe"
 
 EXCLUDE_DIRS = {
     ".git", ".github", ".venv", ".temp", "scratch", "tests", "__pycache__",
@@ -68,6 +71,7 @@ def step_stage_files():
         "main.py",
         "config.py",
         "requirements.txt",
+        "requirements-mcp.txt",
         "settings.example.json",
         "README.md",
         "LICENSE",
@@ -138,29 +142,81 @@ def _write_sha256(path: Path) -> Path:
     log(f"Created integrity checksum: {checksum_path.name}", "OK")
     return checksum_path
 
-def print_instructions():
+
+def step_build_installer() -> bool:
+    installer_script = ROOT_DIR / "scripts" / "build_installer.py"
+    if not installer_script.exists():
+        log("Installer script (scripts/build_installer.py) not found; skipping Windows installer.", "WARN")
+        return False
+
+    log(f"Step 4: Building Windows Setup installer ({INSTALLER_OUTPUT.name})...", "INFO")
+    res = subprocess.run([sys.executable, str(installer_script)], cwd=str(ROOT_DIR))
+    if res.returncode != 0:
+        log("Windows installer build failed.", "ERR")
+        sys.exit(1)
+
+    if INSTALLER_OUTPUT.exists():
+        checksum_path = INSTALLER_OUTPUT.with_name(f"{INSTALLER_OUTPUT.name}.sha256")
+        if not checksum_path.exists():
+            _write_sha256(INSTALLER_OUTPUT)
+        size_mb = INSTALLER_OUTPUT.stat().st_size / (1024 * 1024)
+        log(f"Setup installer created successfully: {INSTALLER_OUTPUT.name} ({size_mb:.2f} MB)", "OK")
+        return True
+
+    log(f"Installer script completed, but {INSTALLER_OUTPUT.name} was not found in dist/.", "WARN")
+    return False
+
+
+def print_instructions(installer_built: bool = True):
     print("\n" + "=" * 76)
     print(f"       VOICER STUDIO v{APP_VERSION} — RELEASE PACKAGE READY!")
     print("=" * 76)
     print(f"  Files created in: {DIST_DIR.resolve()}")
-    print(f"  1. {ZIP_OUTPUT.name} (Full update package for all users)")
-    print(f"  2. VoicerStudio.exe (Standalone executable launcher)")
+    print(f"  1. {ZIP_OUTPUT.name} + {ZIP_OUTPUT.name}.sha256 (Full update package for all users)")
+    if installer_built:
+        print(f"  2. {INSTALLER_OUTPUT.name} + {INSTALLER_OUTPUT.name}.sha256 (Windows Setup installer)")
+        print(f"  3. VoicerStudio.exe + VoicerStudio.exe.sha256 (Standalone executable launcher)")
+    else:
+        print(f"  2. VoicerStudio.exe + VoicerStudio.exe.sha256 (Standalone executable launcher)")
     print("\nHow to publish update to all friends automatically:")
     print("--------------------------------------------------")
     print(f"1. Open GitHub: https://github.com/Auntonin/voicer-studio/releases/new")
     print(f"2. Set Tag version: v{APP_VERSION}")
     print(f"3. Set Release title: Voicer Studio v{APP_VERSION}")
-    print(f"4. Drag & drop '{ZIP_OUTPUT.name}' and '{ZIP_OUTPUT.name}.sha256' into the release assets area.")
-    print("5. Click 'Publish release'. The checksum is required for in-app updates.")
+    if installer_built:
+        print(
+            f"4. Drag & drop '{ZIP_OUTPUT.name}', '{ZIP_OUTPUT.name}.sha256', "
+            f"'{INSTALLER_OUTPUT.name}', and '{INSTALLER_OUTPUT.name}.sha256' into the release assets area."
+        )
+    else:
+        print(f"4. Drag & drop '{ZIP_OUTPUT.name}' and '{ZIP_OUTPUT.name}.sha256' into the release assets area.")
+    print("5. Click 'Publish release'. The .zip and .zip.sha256 are required for in-app updates.")
     print("\nDone! Any friend opening VoicerStudio.exe will now see:")
     print("  'มีเวอร์ชันใหม่ของ Voicer Studio พร้อมให้อัปเดต!'")
     print("  and can update in 1 click automatically!\n" + "=" * 76)
 
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="Package Voicer Studio release artifacts.")
+    parser.add_argument(
+        "--skip-installer",
+        action="store_true",
+        help="Skip building the Windows Setup installer (.exe).",
+    )
+    return parser.parse_args(argv)
+
+
 if __name__ == "__main__":
+    args = parse_args()
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     if not step_compile_exe():
         log('Launcher build failed; release packaging cancelled.', 'ERR')
         sys.exit(1)
     step_stage_files()
     step_create_zip()
-    print_instructions()
+    installer_built = False
+    if args.skip_installer:
+        log("Skipping Windows installer build (--skip-installer).", "INFO")
+    else:
+        installer_built = step_build_installer()
+    print_instructions(installer_built=installer_built)

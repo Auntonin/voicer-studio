@@ -50,12 +50,19 @@ class SpeakerDiarizer:
                 try:
                     self.pipeline = Pipeline.from_pretrained(
                         "pyannote/speaker-diarization-3.1",
-                        use_auth_token=self.hf_token
+                        token=self.hf_token
                     )
                 except TypeError:
                     self.pipeline = Pipeline.from_pretrained(
                         "pyannote/speaker-diarization-3.1",
-                        token=self.hf_token
+                        use_auth_token=self.hf_token
+                    )
+
+                if self.pipeline is None:
+                    logger.warning(
+                        "pyannote Pipeline.from_pretrained returned None. Check your Hugging Face token and "
+                        "ensure you have accepted the gated model license for pyannote/speaker-diarization-3.1. "
+                        "Using acoustic clustering fallback."
                     )
 
                 from core.device_manager import device_manager, DeviceBackend
@@ -68,7 +75,17 @@ class SpeakerDiarizer:
             except ImportError:
                 logger.warning("pyannote.audio not installed. Using acoustic clustering fallback.")
             except Exception as e:
-                logger.warning(f"Error loading pyannote: {e}. Using acoustic clustering fallback.")
+                err_msg = str(e)
+                lower_err = err_msg.lower()
+                if any(k in lower_err for k in ("401", "403", "unauthorized", "gated", "access")):
+                    logger.warning(
+                        f"Error loading pyannote (authentication/gated model access issue: {e}). "
+                        "Ensure your Hugging Face token is valid and you have accepted the gated model license "
+                        "for pyannote/speaker-diarization-3.1 on Hugging Face. "
+                        "Using acoustic clustering fallback."
+                    )
+                else:
+                    logger.warning(f"Error loading pyannote: {e}. Using acoustic clustering fallback.")
 
     # ── Public API ─────────────────────────────────────────────────────────────
 
@@ -109,13 +126,32 @@ class SpeakerDiarizer:
     def _pyannote_diarize(self, audio_path: Path, state: PipelineState, min_speakers: int, max_speakers: int) -> None:
         try:
             logger.info(f"Running pyannote diarization (min={min_speakers}, max={max_speakers})")
+            # Preload audio in memory via soundfile to avoid pyannote 4.x torchcodec issues on Windows
+            pipeline_input: object = str(audio_path)
             try:
-                diarization = self.pipeline(str(audio_path), min_speakers=min_speakers, max_speakers=max_speakers)
-            except (TypeError, Exception):
-                diarization = self.pipeline(str(audio_path))
+                import soundfile as sf
+                import torch
 
+                audio_data, sample_rate = sf.read(str(audio_path), dtype="float32")
+                waveform = torch.from_numpy(audio_data)
+                if waveform.ndim == 1:
+                    waveform = waveform.unsqueeze(0)
+                else:
+                    waveform = waveform.transpose(0, 1).contiguous()
+                pipeline_input = {"waveform": waveform, "sample_rate": int(sample_rate)}
+            except Exception as load_err:
+                logger.debug(f"soundfile preload failed ({load_err}); falling back to file path for pyannote.")
+                pipeline_input = str(audio_path)
+
+            try:
+                diarization = self.pipeline(pipeline_input, min_speakers=min_speakers, max_speakers=max_speakers)
+            except TypeError:
+                diarization = self.pipeline(pipeline_input)
+
+            # Handle pyannote 4.x DiarizeOutput (.speaker_diarization) and 3.x Annotation directly
+            annotation = getattr(diarization, "speaker_diarization", diarization)
             segments: List[Tuple[float, float, str]] = []
-            for turn, _, speaker in diarization.itertracks(yield_label=True):
+            for turn, _, speaker in annotation.itertracks(yield_label=True):
                 segments.append((turn.start, turn.end, speaker))
 
             mapping = self._match_segments(segments, state.active_dialogues())

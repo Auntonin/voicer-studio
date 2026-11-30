@@ -19,7 +19,7 @@ try:
     from config import APP_NAME, APP_VERSION
 except ImportError:
     APP_NAME = "Voicer Studio"
-    APP_VERSION = "1.1.3"
+    APP_VERSION = "1.1.6"
 
 def log(msg: str, status: str = "INFO"):
     icons = {"INFO": "[-]", "OK": "[+]", "WARN": "[!]", "ERR": "[x]"}
@@ -67,7 +67,7 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName",      "The Choice Voicer"
+            VALUE "CompanyName",      "Voicer Studio"
             VALUE "FileDescription",  "Voicer Studio — Dialogue Extractor & Audio Separation Suite"
             VALUE "FileVersion",      "{v_dotted}"
             VALUE "InternalName",     "VoicerStudio"

@@ -237,6 +237,7 @@ class DiagnosticTests(unittest.TestCase):
             self.assertIn(key, STRINGS_EN)
             self.assertIn(key, STRINGS_TH)
         # Do not persist settings or start playback/network activity during teardown.
+        window.close()
         window.deleteLater()
         app.processEvents()
 

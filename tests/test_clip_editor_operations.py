@@ -43,6 +43,16 @@ class TestClipEditorOperations(unittest.TestCase):
         self.window._state = self.state
         self.window._timeline.duration = 60.0
 
+    def tearDown(self):
+        if hasattr(self, 'window') and self.window is not None:
+            self.window._autosave_timer.stop()
+            self.window._state = PipelineState()
+            self.window._is_dirty = False
+            self.window.close()
+            self.window.deleteLater()
+            if app is not None:
+                app.processEvents()
+
     def test_merge_next_same_speaker_only(self):
         """Merge Next on clip #1 (p1) must skip clip #3 (All Might) and merge with clip #2 (p1)."""
         self.window._on_merge_next(1)

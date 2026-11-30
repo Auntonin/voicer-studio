@@ -367,6 +367,23 @@ class UpdateDialog(QDialog):
             self._trigger_restart()
             return
 
+        if not self.update_info:
+            return
+
+        confirm = QMessageBox.question(
+            self,
+            tr("update_confirm_title"),
+            tr(
+                "update_confirm_prompt",
+                cur_version=APP_VERSION,
+                new_version=self.update_info.version,
+            ),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        if confirm != QMessageBox.StandardButton.Yes:
+            return
+
         # Start downloading binary asset
         self.btn_action.setEnabled(False)
         self.btn_later.setEnabled(False)
