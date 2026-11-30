@@ -526,8 +526,9 @@ class SettingsDialog(QDialog):
         if not token:
             QMessageBox.warning(self, tr("cfg_token_required_title"), tr("cfg_token_required_msg"))
             return
-            
+
         try:
+            import urllib.error
             import urllib.request
             import json
             req = urllib.request.Request(
@@ -538,7 +539,44 @@ class SettingsDialog(QDialog):
                 if resp.status == 200:
                     data = json.loads(resp.read().decode('utf-8'))
                     name = data.get("name", "User")
-                    QMessageBox.information(self, tr("cfg_token_success_title"), tr("cfg_token_success_msg", name=name))
+                    gated_req = urllib.request.Request(
+                        "https://huggingface.co/pyannote/speaker-diarization-3.1/resolve/main/config.yaml",
+                        headers={"Authorization": f"Bearer {token}"},
+                        method="HEAD",
+                    )
+                    try:
+                        with urllib.request.urlopen(gated_req, timeout=10) as gated_resp:
+                            if gated_resp.status in (200, 302):
+                                QMessageBox.information(
+                                    self,
+                                    tr("cfg_token_success_title"),
+                                    tr("cfg_token_ready_msg", name=name),
+                                )
+                            else:
+                                QMessageBox.information(
+                                    self,
+                                    tr("cfg_token_success_title"),
+                                    tr("cfg_token_success_msg", name=name),
+                                )
+                    except urllib.error.HTTPError as he:
+                        if he.code in (401, 403):
+                            QMessageBox.warning(
+                                self,
+                                tr("cfg_token_gated_warn_title"),
+                                tr("cfg_token_gated_warn_msg", name=name),
+                            )
+                        else:
+                            QMessageBox.information(
+                                self,
+                                tr("cfg_token_success_title"),
+                                tr("cfg_token_success_msg", name=name),
+                            )
+                    except Exception:
+                        QMessageBox.information(
+                            self,
+                            tr("cfg_token_success_title"),
+                            tr("cfg_token_success_msg", name=name),
+                        )
                 else:
                     QMessageBox.warning(self, tr("cfg_token_failed_title"), tr("cfg_token_failed_msg", status=resp.status))
         except Exception as e:

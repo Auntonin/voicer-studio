@@ -73,20 +73,32 @@ authors=["Voicer Studio"]
 
 ---
 
-## 🚀 Quick Start Guide
+## Quick Start Guide
 
-### Prerequisites
-1. **Windows 10 / 11** (64-bit)
-2. **Python 3.10, 3.11, or 3.12** ([Download Python](https://www.python.org/downloads/))
-3. **FFmpeg** installed and in system PATH:
-   ```powershell
-   winget install Gyan.FFmpeg
-   ```
-4. *(Optional, Recommended)* NVIDIA GPU with CUDA 12 for accelerated AI inference.
+### Option 1: Windows Installer (Recommended for Users)
+
+1. Download **`VoicerStudio-Setup-vX.X.X-win64.exe`** from [GitHub Releases](https://github.com/Auntonin/voicer-studio/releases).
+2. Run the installer, choose your installation path and desktop/Start Menu shortcuts, and launch Voicer Studio directly.
+3. No Python installation or command-line setup is required. Includes built-in in-app auto-update via GitHub Releases (**Help → Check for Updates**).
 
 ---
 
-### Quick Start (One-Click)
+### Option 2: Run from Source (Developers)
+
+#### Requirements
+* **Required**:
+  * **Windows 10 / 11** (64-bit)
+  * **Python 3.10, 3.11, or 3.12** ([Download Python](https://www.python.org/downloads/))
+  * **FFmpeg** installed and in system PATH (or let Voicer Studio manage it):
+    ```powershell
+    winget install Gyan.FFmpeg
+    ```
+* **Optional**:
+  * **NVIDIA GPU with CUDA 12** (recommended for accelerated AI inference; CPU fallback is supported)
+  * **Hugging Face Token** (only needed for Pyannote speaker diarization; offline acoustic clustering fallback is built in)
+  * **Local AI / MCP Client** (optional `.venv-mcp` runtime for Antigravity, Codex, Claude Desktop, Claude Code, Cursor, or VS Code)
+
+#### Setup & Launch
 
 1. **Clone the repository:**
    ```powershell
@@ -95,85 +107,128 @@ authors=["Voicer Studio"]
    ```
 
 2. **Run the application:**
-   Double-click **`VoicerStudio.exe`** (or run `.\VoicerStudio.exe`).
+   Double-click **`VoicerStudio.exe`** (or run `.\VoicerStudio.exe`), or launch directly with Python after installing `requirements.txt`:
+   ```powershell
+   python main.py
+   ```
 
    > [!TIP]
    > **Zero-Console Native Launcher**:
    > - Runs directly with **NO black CMD terminal window**.
-   > - Automatically creates your local `settings.json` from template.
-   > - If running for the first time, it prompts to automatically set up your environment and dependencies, then starts the studio immediately.
-   > - Command-line and terminal scripts are also available in `scripts/` (`scripts\start.bat`, `scripts\setup.bat`).
+   > - Automatically creates your local `settings.json` from `settings.example.json`.
+   > - On first run, `VoicerStudio.exe` prompts to automatically set up your virtual environment and dependencies, then starts the studio immediately.
+   > - Command-line setup and run scripts are also available in `scripts/` (`scripts\setup.bat`, `scripts\start.bat`, `scripts\run.ps1`, `scripts\run.bat`).
 
 ---
 
-## 📂 Project Architecture
+## Project Architecture
 
 ```text
 voicer-studio/
-├── VoicerStudio.exe       ← Native Windows GUI Launcher (Zero-console, branded icon)
-├── main.py                ← Application entry point & Adobe-style Splash Screen
-├── config.py              ← Studio settings, color palette & constants
-├── requirements.txt       ← Python dependencies
-├── settings.example.json  ← Template user settings (auto-copied on first run)
+├── VoicerStudio.exe       <- Native Windows GUI Launcher (Zero-console, branded icon)
+├── main.py                <- Application entry point & Adobe-style Splash Screen
+├── config.py              <- Studio settings, color palette & constants
+├── requirements.txt       <- Python dependencies
+├── requirements-mcp.txt   <- Optional MCP gateway runtime dependencies (.venv-mcp)
+├── requirements-dev.txt   <- Development & test dependencies
+├── settings.example.json  <- Template user settings (auto-copied on first run)
+├── MCP_GUIDE_TH.md        <- Thai setup guide for local MCP connection
 │
-├── assets/                ← Studio icons, vector SVGs, and brand assets
-│   ├── app_icon.ico       ← Multi-resolution Windows application icon
-│   ├── app_icon.png       ← High-resolution studio logo
-│   └── icons/             ← High-precision vector SVG UI icons (split, trim, etc.)
+├── assets/                <- Studio icons, vector SVGs, and brand assets
+│   ├── app_icon.ico       <- Multi-resolution Windows application icon
+│   ├── app_icon.png       <- High-resolution studio logo
+│   ├── logo_reference.jpg <- Master logo artwork reference
+│   ├── generate_icon.py   <- Icon generator script
+│   └── icons/             <- Vector SVG UI icons (split, trim, etc.)
 │
-├── scripts/               ← Build and utility scripts
-│   ├── build_exe.py       ← Compiler script for VoicerStudio.exe
-│   ├── launcher.c         ← Win32 C source code for native GUI launcher
-│   ├── launcher.rc        ← Windows resource metadata file
-│   ├── setup.bat          ← Environment and dependency setup script
-│   └── start.bat          ← Command-line launcher batch script
+├── locales/               <- Localization files
+│   ├── en.json            <- English UI strings
+│   └── th.json            <- Thai UI strings
 │
-├── tests/                 ← Test suite
-│   ├── test_core.py       ← Core pipeline validation tests
-│   └── test_project_manager.py ← Project manager & serialization tests
+├── scripts/               <- Build, installer, MCP, and utility scripts
+│   ├── build_exe.py       <- Compiler script for VoicerStudio.exe
+│   ├── build_installer.py <- Compiler script for Windows installer
+│   ├── package_release.py <- Release packaging & checksum generator
+│   ├── installer.c / .rc  <- Win32 C source & resources for Windows installer
+│   ├── launcher.c / .rc   <- Win32 C source & resources for native GUI launcher
+│   ├── host.c             <- Native host helper C source
+│   ├── update_installer.py<- Detached in-app updater helper
+│   ├── mcp_server.py      <- Local stdio MCP gateway server
+│   ├── mcp_client.example.json <- Example MCP client configuration
+│   ├── benchmark_agent.py <- Offscreen MCP microbenchmark script
+│   ├── setup.bat / .ps1 / .sh <- Environment setup scripts
+│   └── start.bat / run.bat / .ps1 / .sh <- Launch scripts
 │
-├── core/                  ← Processing Engine & AI Pipelines
-│   ├── separator.py       ← BS-RoFormer stem separation (vocal & BGM isolation)
-│   ├── transcriber.py     ← Faster-Whisper transcription & sentence segmentation
-│   ├── diarization.py     ← Pyannote speaker clustering
-│   ├── vad.py             ← Silero VAD speech detection
-│   ├── audio_extractor.py ← FFmpeg stream extraction & audio probing
-│   ├── clip_generator.py  ← Frame-accurate audio slicing & fade processing
-│   ├── frame_extractor.py ← OpenCV frame selection (motion & brightness filter)
-│   ├── pack_builder.py    ← File generation (.ini, .txt, .ogv, .mp4, .zip)
-│   ├── quality_checker.py ← Pre-export integrity verification
-│   └── models.py          ← Data structures & undo/redo state manager
+├── tests/                 <- Automated test suite
+│   ├── conftest.py        <- Shared pytest fixtures
+│   ├── test_core.py       <- Core pipeline validation tests
+│   ├── test_project_manager.py <- Project manager & serialization tests
+│   ├── test_updater.py / test_update_gui.py / test_update_installation.py <- Auto-updater tests
+│   ├── test_mcp_e2e.py / test_mcp_adapter.py / test_mcp_workflow.py <- MCP integration & E2E tests
+│   └── test_agent_*.py    <- MCP bridge, setup, commands, controls & voice analysis tests
 │
-├── gui/                   ← PySide6 Studio Interface
-│   ├── main_window.py     ← Adobe-minimalist NLE workspace & menus
-│   ├── video_panel.py     ← Synchronized video preview player & drop area
-│   ├── timeline_widget.py ← Multi-track interactive audio timeline
-│   ├── dialogue_table.py  ← Dialogue clip table with inline editing
-│   ├── clip_editor.py     ← Waveform zoom, caption & speaker editor
-│   ├── speaker_panel.py   ← Speaker management & color coding
-│   ├── pack_info_panel.py ← Game pack metadata editor
-│   ├── progress_panel.py  ← Real-time processing logs & progress meters
-│   ├── settings_dialog.py ← AI model & hardware preferences dialog
-│   └── preview_dialog.py  ← Pre-export pack inspection modal
+├── core/                  <- Processing Engine, AI Pipelines & Services
+│   ├── pipeline.py        <- End-to-end processing orchestrator
+│   ├── separator.py       <- BS-RoFormer stem separation (vocal & BGM isolation)
+│   ├── transcriber.py     <- Faster-Whisper transcription & sentence segmentation
+│   ├── diarization.py     <- Pyannote speaker diarization & offline clustering fallback
+│   ├── vad.py             <- Silero VAD speech detection
+│   ├── aligner.py         <- Forced alignment & word-level timing
+│   ├── speaker_matcher.py <- Acoustic speaker matching & reference enrollment
+│   ├── text_cleaner.py    <- Transcript normalization & hallucination filtering
+│   ├── audio_extractor.py <- FFmpeg stream extraction & audio probing
+│   ├── clip_generator.py  <- Frame-accurate audio slicing & fade processing
+│   ├── frame_extractor.py <- OpenCV frame selection (motion & brightness filter)
+│   ├── proxy_generator.py <- Low-latency preview proxy generation
+│   ├── pack_builder.py    <- File generation (.ini, .txt, .ogv, .mp4, .zip)
+│   ├── quality_checker.py <- Pre-export integrity verification
+│   ├── project_manager.py <- Project save/load & recent projects
+│   ├── models.py          <- Data structures & undo/redo state manager
+│   ├── credentials.py     <- Secure OS credential store wrapper (HF token)
+│   ├── updater.py         <- GitHub Releases update checker & downloader
+│   ├── diagnostics.py     <- Local session logging & bug report exporter
+│   ├── device_manager.py  <- GPU/CUDA & CPU hardware detection
+│   ├── ffmpeg_installer.py<- FFmpeg discovery & setup helper
+│   ├── platform_utils.py  <- Cross-platform path & process helpers
+│   ├── edge_guards.py     <- Path & boundary validation guards
+│   ├── i18n.py            <- Localization loader (EN / TH)
+│   └── agent_*.py         <- Local MCP client, commands, credentials, paths, presence & setup
 │
-├── assets/                ← Application brand icons & references
-│   ├── app_icon.png       ← 512x512 transparent brand icon
-│   ├── app_icon.ico       ← Multi-size Windows application icon
-│   ├── logo_reference.jpg ← Master logo artwork reference
-│   └── generate_icon.py   ← High-quality icon generator script
+├── gui/                   <- PySide6 Studio Interface
+│   ├── main_window.py     <- Adobe-minimalist NLE workspace & menus
+│   ├── video_panel.py     <- Synchronized video preview player & drop area
+│   ├── timeline_widget.py <- Multi-track interactive audio timeline
+│   ├── dialogue_table.py  <- Dialogue clip table with inline editing
+│   ├── clip_editor.py     <- Waveform zoom, caption & speaker editor
+│   ├── speaker_panel.py   <- Speaker management & color coding
+│   ├── pack_info_panel.py <- Game pack metadata editor
+│   ├── progress_panel.py  <- Real-time processing logs & progress meters
+│   ├── settings_dialog.py <- AI model, HF token & hardware preferences dialog
+│   ├── preview_dialog.py  <- Pre-export pack inspection modal
+│   ├── export_dialog.py   <- Pack export & repair dialog
+│   ├── shortcuts_dialog.py<- Keyboard shortcuts reference dialog
+│   ├── update_dialog.py   <- In-app update check, download & install dialog
+│   ├── agent_dialog.py    <- AI / MCP Connection control & setup dialog
+│   ├── agent_bridge.py / agent_setup_worker.py / agent_audio_worker.py <- MCP UI bridge & workers
+│   └── ui_utils.py        <- Shared UI styling & icon helpers
 │
-└── models/                ← Model cache directory (ignored by git)
+└── models/                <- Model cache directory (ignored by git)
 ```
 
 ---
 
-## 🔑 Hugging Face Token (Optional)
+## Hugging Face Token (Optional)
 
-Speaker Diarization (Pyannote) requires accepting user agreements on Hugging Face:
-1. Create a free account at [huggingface.co](https://huggingface.co)
-2. Accept the model license at [pyannote/speaker-diarization-3.1](https://huggingface.co/pyannote/speaker-diarization-3.1)
-3. Generate an access token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
-4. Open **Settings** in Voicer Studio and paste your token.
+A Hugging Face token is **completely optional**. When no token is configured, Voicer Studio automatically falls back to offline acoustic clustering for speaker separation.
+
+To use neural Speaker Diarization (`pyannote/speaker-diarization-3.1`):
+1. Create a free account at [huggingface.co](https://huggingface.co).
+2. Accept the model license agreements for **both**:
+   * [pyannote/speaker-diarization-3.1](https://huggingface.co/pyannote/speaker-diarization-3.1)
+   * [pyannote/segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0)
+3. Generate an access token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens).
+4. Open **Settings** in Voicer Studio, paste your token, and click **Test Token** to verify both your login and access to the required models.
+5. Your token is stored securely in the OS credential store via `core/credentials.py` and is never written in plaintext to `settings.json`.
 
 ---
 
@@ -221,14 +276,14 @@ environment automatically on that explicit action. No AI models are downloaded.
 Advanced retains manual runtime preparation, connection checks and permissions.
 
 Choose Full project assistance, Read only, or Custom permissions, select
-**Codex, Claude Desktop, Claude Code, Cursor or VS Code**, then click **Connect**.
-The main panel shows the app, access level and Connect button. Setup preserves other servers,
+**Antigravity (`~/.gemini/antigravity/mcp_config.json`), Codex, Claude Desktop, Claude Code, Cursor, or VS Code**, then click **Connect**.
+The main panel shows the app, access level, **Connect**, and **Test Connection** buttons. Setup preserves other servers,
 preferences and custom policies; JSON configuration keeps its first backup.
 Reconnect/restart the chosen AI app after setup. Configuration ready is distinct
 from connected: the live client list confirms gateway connections, and names are
 peer-reported labels rather than authenticated product identities.
 
-**Test connection** performs a real stdio initialize, tools/list and app-status
+**Test Connection** is directly on the main MCP panel and performs a real stdio initialize, tools/list and app-status
 round trip. It does not read project contents or certify the selected AI app.
 Advanced also provides Codex TOML, `mcpServers` JSON and VS Code `servers` JSON
 for other local stdio clients. VS Code JSONC, nondefault profiles and remote

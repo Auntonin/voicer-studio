@@ -2,11 +2,11 @@
 #include <windows.h>
 
 1 ICON "C:/My-Project/Other/VoicerStudio/assets/app_icon.ico"
-101 RCDATA "C:/My-Project/Other/VoicerStudio/dist/VoicerStudio-v1.1.5-win64.zip"
+101 RCDATA "C:/My-Project/Other/VoicerStudio/dist/VoicerStudio-v1.1.6-win64.zip"
 
 1 VERSIONINFO
-FILEVERSION     1,1,5,0
-PRODUCTVERSION  1,1,5,0
+FILEVERSION     1,1,6,0
+PRODUCTVERSION  1,1,6,0
 FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
 FILEFLAGS       0
 FILEOS          VOS_NT_WINDOWS32
@@ -19,12 +19,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "Voicer Studio"
             VALUE "FileDescription",  "Voicer Studio Windows Installer"
-            VALUE "FileVersion",      "1.1.5.0"
+            VALUE "FileVersion",      "1.1.6.0"
             VALUE "InternalName",     "VoicerStudioSetup"
             VALUE "LegalCopyright",   "Copyright (c) 2026 The Choice Voicer"
-            VALUE "OriginalFilename", "VoicerStudio-Setup-v1.1.5-win64.exe"
+            VALUE "OriginalFilename", "VoicerStudio-Setup-v1.1.6-win64.exe"
             VALUE "ProductName",      "Voicer Studio"
-            VALUE "ProductVersion",   "1.1.5.0"
+            VALUE "ProductVersion",   "1.1.6.0"
         END
     END
     BLOCK "VarFileInfo"
