@@ -766,6 +766,35 @@ class MainWindow(QMainWindow):
         self._act_about = self._menu_help.addAction(tr("menu_about"))
         self._act_about.triggered.connect(self._show_about_dialog)
 
+        # Top-right corner button for quick manual update check
+        self._btn_check_updates = QPushButton(tr("btn_check_updates_bar", version=APP_VERSION))
+        self._btn_check_updates.setObjectName("btn_menubar_updates")
+        self._btn_check_updates.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_check_updates.setToolTip(tr("btn_check_updates_tip", version=APP_VERSION))
+        self._btn_check_updates.setStyleSheet(f"""
+            QPushButton#btn_menubar_updates {{
+                background-color: {COLORS['bg_panel']};
+                color: {COLORS['text_primary']};
+                border: 1px solid {COLORS['border']};
+                border-radius: 3px;
+                padding: 2px 10px;
+                margin: 2px 6px 2px 4px;
+                font-size: 8.5pt;
+            }}
+            QPushButton#btn_menubar_updates:hover {{
+                background-color: {COLORS['bg_secondary']};
+                border-color: {COLORS['accent']};
+                color: #ffffff;
+            }}
+            QPushButton#btn_menubar_updates:pressed {{
+                background-color: {COLORS['accent']};
+                border-color: {COLORS['accent_hover']};
+                color: #ffffff;
+            }}
+        """)
+        self._btn_check_updates.clicked.connect(lambda: self.on_check_updates(manual=True))
+        menubar.setCornerWidget(self._btn_check_updates, Qt.Corner.TopRightCorner)
+
     def _open_diagnostic_logs(self):
         from core.diagnostics import get_log_directory
         try:
@@ -3429,6 +3458,9 @@ class MainWindow(QMainWindow):
             self._act_export_diagnostics.setText(tr('menu_export_diagnostics'))
             if hasattr(self, '_act_check_updates'):
                 self._act_check_updates.setText(tr("menu_check_updates"))
+            if hasattr(self, '_btn_check_updates'):
+                self._btn_check_updates.setText(tr("btn_check_updates_bar", version=APP_VERSION))
+                self._btn_check_updates.setToolTip(tr("btn_check_updates_tip", version=APP_VERSION))
             self._act_about.setText(tr("menu_about"))
 
         self._rebuild_recent_projects_menu()
