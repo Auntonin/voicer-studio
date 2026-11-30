@@ -221,6 +221,8 @@ def register_client(root, reference, preferred=None, *, client='codex'):
     container = 'mcpServers'
     if client == 'cursor':
         config = Path.home() / '.cursor/mcp.json'
+    elif client == 'antigravity':
+        config = Path(os.environ.get('ANTIGRAVITY_CONFIG_DIR') or Path.home() / '.gemini' / 'antigravity') / 'mcp_config.json'
     elif client == 'claude-code':
         base = Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude')
         if not base.is_dir():

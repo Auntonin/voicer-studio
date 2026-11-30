@@ -92,14 +92,19 @@ def test_first_time_connection_controls_are_visible_without_advanced(window, vau
     assert dialog.enabled.isVisible()
     assert dialog.live_clients.isVisible()
     assert dialog.connect_button.isVisible()
+    assert dialog.test_connection.isVisible()
     assert not dialog.advanced_panel.isAncestorOf(dialog.connect_button)
+    assert not dialog.advanced_panel.isAncestorOf(dialog.test_connection)
     assert dialog.target_client.isVisible()
-    assert not dialog.prepare_runtime.isVisible() and not dialog.test_connection.isVisible()
+    assert dialog.target_client.findData('antigravity') >= 0
+    assert not dialog.prepare_runtime.isVisible()
     assert dialog.access_mode.isVisible()
     assert dialog.connect_button.isEnabled()
+    assert not dialog.test_connection.isEnabled()
     with patch.object(dialog, '_auto_setup') as setup:
         dialog.enabled.setChecked(True)
         assert dialog.connect_button.isEnabled()
+        assert dialog.test_connection.isEnabled()
         assert setup.call_count == 0
         dialog.connect_button.click()
         assert setup.call_count == 1

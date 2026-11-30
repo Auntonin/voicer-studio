@@ -66,6 +66,7 @@ def test_install_gateway_is_isolated_and_uses_only_mcp_requirements(tmp_path):
 
 @pytest.mark.parametrize('target,filename,container', [
     ('cursor', '.cursor/mcp.json', 'mcpServers'),
+    ('antigravity', '.gemini/antigravity/mcp_config.json', 'mcpServers'),
     ('vscode', 'Code/User/mcp.json', 'servers'),
     ('claude-code', '.claude.json', 'mcpServers'),
 ])
@@ -202,3 +203,36 @@ def test_claude_config_merge_preserves_preferences_and_refuses_custom_entries(tm
             assert updated['mcpServers']['voicer-studio']['args'][-1] == 'a' * 32
             assert (directory / 'claude_desktop_config.voicer-studio.bak').read_text(encoding='utf-8') == previous
     assert not list(directory.glob('.voicer-*.tmp'))
+
+
+def test_antigravity_registration_requires_install_dir_and_writes_cleanly(tmp_path, monkeypatch):
+    from core.agent_setup import register_client
+    monkeypatch.setattr(Path, 'home', lambda: tmp_path)
+    monkeypatch.delenv('ANTIGRAVITY_CONFIG_DIR', raising=False)
+    python = tmp_path / 'python.exe'
+    with patch('core.agent_setup.find_gateway_python', return_value=python):
+        with pytest.raises(CommandError, match='CLIENT_NOT_INSTALLED'):
+            register_client(ROOT, 'a' * 32, client='antigravity')
+
+        antigravity_dir = tmp_path / '.gemini' / 'antigravity'
+        antigravity_dir.mkdir(parents=True)
+        config = antigravity_dir / 'mcp_config.json'
+        assert register_client(ROOT, 'a' * 32, client='antigravity') == str(python)
+        written = json.loads(config.read_text(encoding='utf-8'))
+        assert written['mcpServers']['voicer-studio']['command'] == str(python)
+        assert written['mcpServers']['voicer-studio']['args'] == [
+            str((ROOT / 'scripts/mcp_server.py').resolve()), '--session', 'a' * 32
+        ]
+        assert not list(antigravity_dir.glob('.voicer-*.tmp'))
+
+        custom_dir = tmp_path / 'custom-antigravity'
+        custom_dir.mkdir()
+        monkeypatch.setenv('ANTIGRAVITY_CONFIG_DIR', str(custom_dir))
+        custom_config = custom_dir / 'mcp_config.json'
+        previous = json.dumps({'mcpServers': {'existing': {'command': 'npx', 'args': ['-y', 'demo']}}})
+        custom_config.write_text(previous, encoding='utf-8')
+        register_client(ROOT, 'b' * 32, client='antigravity')
+        updated = json.loads(custom_config.read_text(encoding='utf-8'))
+        assert updated['mcpServers']['existing'] == {'command': 'npx', 'args': ['-y', 'demo']}
+        assert updated['mcpServers']['voicer-studio']['args'][-1] == 'b' * 32
+        assert (custom_dir / 'mcp_config.voicer-studio.bak').read_text(encoding='utf-8') == previous

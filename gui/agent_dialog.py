@@ -9,6 +9,7 @@ from PySide6.QtCore import QTimer, Qt
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout,
     QLabel, QListWidget, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget, QScrollArea)
+from config import COLORS
 from core.agent_commands import CommandError, TERMINAL, SCOPES
 from core.i18n import tr
 from gui.ui_utils import apply_dark_title_bar
@@ -22,10 +23,14 @@ class AgentDialog(QDialog):
         self._copied_session = None
         self._connect_requested = False
         self.setWindowTitle(tr('mcp_title'))
-        self.resize(720, 340)
+        self.resize(760, 400)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
+        self._apply_theme()
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(10)
         warning = QLabel(tr('mcp_warning'))
+        warning.setObjectName('mutedHint')
         warning.setWordWrap(True)
         layout.addWidget(warning)
         self.enabled = QCheckBox(tr('mcp_enable'))
@@ -33,11 +38,13 @@ class AgentDialog(QDialog):
         self.enabled.toggled.connect(self._toggle)
         layout.addWidget(self.enabled)
         steps = QLabel(tr('mcp_live_hint'))
+        steps.setObjectName('mutedHint')
         steps.setWordWrap(True)
         layout.addWidget(steps)
         connect_row = QHBoxLayout()
+        connect_row.setSpacing(8)
         self.target_client = QComboBox()
-        for client in ('codex', 'claude', 'claude-code', 'cursor', 'vscode', 'manual'):
+        for client in ('antigravity', 'codex', 'claude', 'claude-code', 'cursor', 'vscode', 'manual'):
             self.target_client.addItem(tr('mcp_target_' + client), client)
         self.target_client.currentIndexChanged.connect(self._client_changed)
         connect_row.addWidget(self.target_client, 1)
@@ -46,20 +53,23 @@ class AgentDialog(QDialog):
             self.access_mode.addItem(tr('mcp_access_' + mode), mode)
         connect_row.addWidget(self.access_mode)
         self.connect_button = QPushButton(tr('mcp_connect_app'))
+        self.connect_button.setObjectName('primaryConnectButton')
         self.connect_button.clicked.connect(self._connect_selected)
         connect_row.addWidget(self.connect_button)
+        self.test_connection = QPushButton(tr('mcp_test_connection'))
+        self.test_connection.clicked.connect(lambda: self._runtime_action('check'))
+        connect_row.addWidget(self.test_connection)
         self.choose_python = QPushButton(tr('mcp_choose_python'))
         self.choose_python.clicked.connect(self._choose_interpreter)
         layout.addLayout(connect_row)
         runtime_row = QHBoxLayout()
+        runtime_row.setSpacing(8)
         self.prepare_runtime = QPushButton(tr('mcp_prepare_runtime'))
         self.prepare_runtime.clicked.connect(lambda: self._runtime_action('prepare'))
         runtime_row.addWidget(self.prepare_runtime)
-        self.test_connection = QPushButton(tr('mcp_test_connection'))
-        self.test_connection.clicked.connect(lambda: self._runtime_action('check'))
-        runtime_row.addWidget(self.test_connection)
         layout.addLayout(runtime_row)
         self.status = QLabel()
+        self.status.setObjectName('statusBanner')
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -74,16 +84,20 @@ class AgentDialog(QDialog):
         self.grant_all.clicked.connect(self._grant_all_scopes)
         layout.addWidget(self.grant_all)
         consent = QLabel(tr('mcp_simple_consent'))
+        consent.setObjectName('mutedHint')
         consent.setWordWrap(True)
         layout.addWidget(consent)
         self.connection_status = QLabel(tr('mcp_live_hint') if owner._agent_bridge else tr('mcp_simple_off'))
+        self.connection_status.setObjectName('connectionStatus')
         self.connection_status.setWordWrap(True)
         self.connection_status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.connection_status)
+        self._set_status_state('neutral')
         advanced_toggle = QPushButton(tr('mcp_advanced_connection'))
         self.advanced_toggle = advanced_toggle
         advanced_toggle.setCheckable(True)
         self.advanced_panel = QWidget()
+        self.advanced_panel.setObjectName('advancedPanel')
         self.advanced_scroll = QScrollArea()
         self.advanced_scroll.setWidgetResizable(True)
         self.advanced_scroll.setMaximumHeight(280)
@@ -93,6 +107,8 @@ class AgentDialog(QDialog):
         layout.addWidget(self.advanced_scroll)
         root_layout = layout
         layout = QVBoxLayout(self.advanced_panel)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(8)
         for control in (warning, self.always, self.grant_all):
             layout.addWidget(control)
         root_layout.removeItem(runtime_row)
@@ -191,6 +207,126 @@ class AgentDialog(QDialog):
         self._preview_signature = None
         self.refresh()
 
+    def _apply_theme(self):
+        self.setStyleSheet(f"""
+            QDialog {{
+                background-color: {COLORS['bg_primary']};
+                color: {COLORS['text_primary']};
+            }}
+            QLabel {{
+                color: {COLORS['text_primary']};
+                background: transparent;
+            }}
+            QLabel#mutedHint {{
+                color: {COLORS['text_secondary']};
+                font-size: 9pt;
+            }}
+            QLabel#statusBanner {{
+                background-color: {COLORS['bg_panel']};
+                border: 1px solid {COLORS['border']};
+                border-radius: 4px;
+                padding: 6px 10px;
+                color: {COLORS['text_primary']};
+            }}
+            QCheckBox {{
+                color: {COLORS['text_primary']};
+                spacing: 8px;
+            }}
+            QComboBox {{
+                background-color: {COLORS['bg_input']};
+                color: {COLORS['text_primary']};
+                border: 1px solid {COLORS['border']};
+                border-radius: 4px;
+                padding: 5px 10px;
+                min-height: 22px;
+            }}
+            QComboBox:hover {{
+                border-color: {COLORS['border_light']};
+            }}
+            QComboBox QAbstractItemView {{
+                background-color: {COLORS['bg_panel']};
+                color: {COLORS['text_primary']};
+                border: 1px solid {COLORS['border']};
+                selection-background-color: {COLORS['accent']};
+            }}
+            QPushButton {{
+                background-color: {COLORS['bg_secondary']};
+                color: {COLORS['text_primary']};
+                border: 1px solid {COLORS['border']};
+                border-radius: 4px;
+                padding: 6px 12px;
+                font-weight: 500;
+            }}
+            QPushButton:hover {{
+                background-color: #3D3D3D;
+                border-color: {COLORS['border_light']};
+            }}
+            QPushButton:pressed {{
+                background-color: #2A2A2A;
+            }}
+            QPushButton:disabled {{
+                background-color: #2A2A2A;
+                color: {COLORS['text_muted']};
+                border-color: #383838;
+            }}
+            QPushButton:checked {{
+                background-color: {COLORS['bg_panel']};
+                border-color: {COLORS['accent']};
+                color: #FFFFFF;
+            }}
+            QPushButton#primaryConnectButton {{
+                background-color: {COLORS['accent']};
+                color: #FFFFFF;
+                border: 1px solid {COLORS['accent']};
+                font-weight: 600;
+            }}
+            QPushButton#primaryConnectButton:hover {{
+                background-color: {COLORS['accent_hover']};
+                border-color: {COLORS['accent_hover']};
+            }}
+            QPushButton#primaryConnectButton:disabled {{
+                background-color: #2A3F5F;
+                color: #8A9BA8;
+                border-color: #2A3F5F;
+            }}
+            QListWidget, QPlainTextEdit, QTableWidget {{
+                background-color: {COLORS['bg_input']};
+                color: {COLORS['text_primary']};
+                border: 1px solid {COLORS['border']};
+                border-radius: 4px;
+            }}
+            QHeaderView::section {{
+                background-color: {COLORS['bg_panel']};
+                color: {COLORS['text_primary']};
+                border: none;
+                border-bottom: 1px solid {COLORS['border']};
+                border-right: 1px solid {COLORS['border']};
+                padding: 4px 8px;
+            }}
+            QScrollArea {{
+                background-color: {COLORS['bg_panel']};
+                border: 1px solid {COLORS['border']};
+                border-radius: 4px;
+            }}
+            QWidget#advancedPanel {{
+                background-color: {COLORS['bg_panel']};
+            }}
+        """)
+
+    def _set_status_state(self, state):
+        border_color = {
+            'ready': COLORS['accent_green'],
+            'error': COLORS['accent_red'],
+            'busy': COLORS['accent'],
+        }.get(state, COLORS['border'])
+        self.connection_status.setStyleSheet(
+            f"background-color: {COLORS['bg_panel']}; "
+            f"border: 1px solid {border_color}; "
+            f"border-radius: 4px; "
+            f"padding: 8px 10px; "
+            f"color: {COLORS['text_primary']};"
+        )
+
     def showEvent(self, event):
         super().showEvent(event)
         apply_dark_title_bar(self)
@@ -219,11 +355,13 @@ class AgentDialog(QDialog):
                         raise CommandError('APP_NOT_READY')
                 self.refresh()
                 self.connection_status.setText(tr('mcp_live_hint'))
+                self._set_status_state('neutral')
             elif not self.owner._disable_agent_bridge(ask=True):
                 enabled = True
             else:
                 self._connect_requested = False
                 self.connection_status.setText(tr('mcp_simple_off'))
+                self._set_status_state('neutral')
         except CommandError as exc:
             if not was_enabled and self.owner._agent_bridge is not None:
                 self.owner._disable_agent_bridge()
@@ -240,6 +378,7 @@ class AgentDialog(QDialog):
         self.config_format.setCurrentIndex(self.config_format.findData(format))
         self._clear_config()
         self.connection_status.setText(tr('mcp_connect_hint'))
+        self._set_status_state('neutral')
 
     def _connect_selected(self):
         if self.access_mode.currentData() == 'full':
@@ -263,6 +402,7 @@ class AgentDialog(QDialog):
             self._copy()
             if self.connection_config.toPlainText():
                 self.connection_status.setText(tr('mcp_manual_ready'))
+                self._set_status_state('ready')
                 self.advanced_toggle.setChecked(True)
             return
         self._connect_requested = True
@@ -292,6 +432,7 @@ class AgentDialog(QDialog):
         worker = getattr(self.owner, '_agent_setup_worker', None)
         if worker is not None:
             self.connection_status.setText(tr('mcp_client_setup_busy', client=self.target_client.currentText()))
+            self._set_status_state('busy')
             return
         session = self._selected_session()
         if not session:
@@ -301,7 +442,8 @@ class AgentDialog(QDialog):
                                   client=self.target_client.currentData())
         self.owner._agent_setup_worker = worker
         self.connection_status.setText(tr('mcp_client_setup_busy', client=self.target_client.currentText()))
-        self.connect_button.setEnabled(False)
+        self._set_status_state('busy')
+        self.refresh()
         worker.ready.connect(self._setup_done)
         worker.finished.connect(self._setup_finished)
         worker.start()
@@ -321,6 +463,7 @@ class AgentDialog(QDialog):
         worker.ready.connect(self._setup_done)
         worker.finished.connect(self._setup_finished)
         self.connection_status.setText(tr('mcp_runtime_installing' if mode == 'prepare' else 'mcp_connection_testing'))
+        self._set_status_state('busy')
         self.refresh()
         worker.start()
 
@@ -339,19 +482,23 @@ class AgentDialog(QDialog):
         worker = self.owner._agent_setup_worker
         if worker and worker.mode == 'connect' and worker.client != self.target_client.currentData():
             self.connection_status.setText(tr('mcp_connect_hint'))
+            self._set_status_state('neutral')
             return
         if not self.owner._agent_bridge and worker and worker.mode != 'prepare':
             self.connection_status.setText(tr('mcp_simple_off'))
+            self._set_status_state('neutral')
         elif error:
             reason = tr('mcp_setup_reason_' + error) if error in ('CODEX_CLI_MISSING', 'DEPENDENCY_MISSING',
                 'CLIENT_NOT_INSTALLED', 'MCP_CONFIG_CUSTOMIZED', 'MCP_NAME_CONFLICT', 'PYTHON_MISSING',
                 'RUNTIME_INSTALL_FAILED', 'CONNECTION_CHECK_FAILED', 'APP_NOT_READY') else tr('mcp_setup_reason_default')
             self.connection_status.setText(tr('mcp_client_setup_error', code=error, reason=reason))
+            self._set_status_state('error')
         else:
             self._interpreter = interpreter
             key = {'prepare': 'mcp_runtime_ready', 'check': 'mcp_connection_verified'}.get(worker.mode if worker else '',
                         'mcp_client_ready_' + self.target_client.currentData())
             self.connection_status.setText(tr(key))
+            self._set_status_state('ready')
 
     def _selected_session(self):
         item = self.clients.currentItem()
@@ -497,9 +644,11 @@ class AgentDialog(QDialog):
         bridge = self.owner._agent_bridge
         idle = self.owner._agent_setup_worker is None
         self.connect_button.setEnabled(idle)
+        self.connect_button.setToolTip(tr('mcp_connect_hint') if idle else tr('mcp_client_setup_busy', client=self.target_client.currentText()))
         self.prepare_runtime.setEnabled(idle)
         self.choose_python.setEnabled(idle)
         self.test_connection.setEnabled(bool(bridge and idle))
+        self.test_connection.setToolTip(tr('mcp_test_connection') if bridge else tr('mcp_setup_reason_APP_NOT_READY'))
         self.grant_all.setEnabled(bool(bridge))
         connected = bridge.connected_clients() if bridge else []
         self.status.setText(tr('mcp_live_status', count=len(connected)) if bridge else tr('mcp_live_off'))
