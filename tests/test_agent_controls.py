@@ -768,6 +768,7 @@ def test_old_enabled_setting_does_not_auto_open_listener(window):
     finally:
         other._autosave_timer.stop()
         other._state = PipelineState()
+        other.close()
         other.deleteLater()
         app.processEvents()
 

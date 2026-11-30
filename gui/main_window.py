@@ -484,7 +484,11 @@ class MainWindow(QMainWindow):
 
         self._toast_effect = QGraphicsOpacityEffect(self._toast)
         self._toast.setGraphicsEffect(self._toast_effect)
-        self._toast_anim = QPropertyAnimation(self._toast_effect, b"opacity")
+        self._toast_anim = QPropertyAnimation(self._toast_effect, b"opacity", self)
+        self._toast_hide_connected = False
+        self._toast_timer = QTimer(self)
+        self._toast_timer.setSingleShot(True)
+        self._toast_timer.timeout.connect(self._hide_toast)
         self._toast_on_click = None
         self._toast.mousePressEvent = lambda event: self._on_toast_clicked()
 
@@ -551,12 +555,15 @@ class MainWindow(QMainWindow):
         self._toast.raise_()
 
         self._toast_anim.stop()
+        if self._toast_hide_connected:
+            self._toast_anim.finished.disconnect(self._toast.hide)
+            self._toast_hide_connected = False
         self._toast_anim.setDuration(400)
         self._toast_anim.setStartValue(0.0)
         self._toast_anim.setEndValue(1.0)
         self._toast_anim.start()
 
-        QTimer.singleShot(5000 if on_click else 4000, self._hide_toast)
+        self._toast_timer.start(5000 if on_click else 4000)
 
     def _on_toast_clicked(self):
         cb = getattr(self, "_toast_on_click", None)
@@ -565,15 +572,14 @@ class MainWindow(QMainWindow):
             cb()
 
     def _hide_toast(self):
+        self._toast_timer.stop()
         self._toast_anim.stop()
         self._toast_anim.setDuration(400)
         self._toast_anim.setStartValue(1.0)
         self._toast_anim.setEndValue(0.0)
-        try:
-            self._toast_anim.finished.disconnect()
-        except Exception:
-            pass
-        self._toast_anim.finished.connect(self._toast.hide)
+        if not self._toast_hide_connected:
+            self._toast_anim.finished.connect(self._toast.hide)
+            self._toast_hide_connected = True
         self._toast_anim.start()
 
     def _is_busy(self) -> bool:
@@ -3617,6 +3623,10 @@ class MainWindow(QMainWindow):
             self._autosave_timer.stop()
         if hasattr(self, '_seek_editor_timer'):
             self._seek_editor_timer.stop()
+        if hasattr(self, '_toast_timer'):
+            self._toast_timer.stop()
+        if hasattr(self, '_toast_anim'):
+            self._toast_anim.stop()
 
         # Stop media audio players cleanly
         if hasattr(self, '_video_panel') and hasattr(self._video_panel, 'player'):
@@ -3679,6 +3689,9 @@ class MainWindow(QMainWindow):
             pass
 
         self._disable_agent_bridge(cancel_running=True)
+        q_app = QApplication.instance()
+        if q_app:
+            q_app.removeEventFilter(self)
         event.accept()
 
     def _build_stylesheet(self) -> str:

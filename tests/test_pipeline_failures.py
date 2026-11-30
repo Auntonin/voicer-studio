@@ -126,7 +126,7 @@ def test_analyze_retry_replaces_stale_ogv_and_creates_real_mp4(tmp_path):
     if not PackBuilder.check_theora_encoder_available():
         pytest.skip('FFmpeg libtheora unavailable')
     source = tmp_path / 'source.mkv'
-    subprocess.run(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=160x90:r=10',
+    subprocess.run(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=160x90:r=30',
                     '-t', '2', '-c:v', 'mpeg4', str(source)], check=True,
                    capture_output=True, creationflags=SUBPROCESS_FLAGS)
     pack = tmp_path / 'pack'

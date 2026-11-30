@@ -31,6 +31,7 @@ def window():
     window._autosave_timer.stop()
     window._state = PipelineState()
     window._is_dirty = False
+    window.close()
     window.deleteLater()
     app.processEvents()
 
